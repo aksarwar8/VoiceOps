@@ -78,7 +78,12 @@ def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
     return result
 
 
+def load_json(path: str | Path) -> object:
+    """Read UTF-8 JSON, rejecting repeated keys in every object."""
+    payload = Path(path).read_text(encoding="utf-8")
+    return json.loads(payload, object_pairs_hook=_unique_object)
+
+
 def load_dataset(path: str | Path) -> Dataset:
     """Read a UTF-8 JSON file and return a validated snapshot."""
-    payload = Path(path).read_text(encoding="utf-8")
-    return Dataset.model_validate(json.loads(payload, object_pairs_hook=_unique_object))
+    return Dataset.model_validate(load_json(path))

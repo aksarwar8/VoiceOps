@@ -1,6 +1,6 @@
 # VoiceOps architecture
 
-The Phase 1.1 CLI loads the bundled business fixture or a caller-supplied UTF-8 JSON file and prints validated record counts. The loader uses Pydantic to validate fields and checks relationships across the whole snapshot. Phase 1.2 uses that same `Dataset` to initialize an in-memory CRM. The domain models depend on Pydantic and the standard library.
+The Phase 1.1 CLI loads the bundled business fixture or a caller-supplied UTF-8 JSON file and prints validated record counts. The loader uses Pydantic to validate fields and checks relationships across the whole snapshot. Phase 1.2 uses the `Dataset` to initialize an in-memory CRM. Phase 2.1 uses its knowledge facts to build an offline search index independently of the CRM. The domain models depend on Pydantic and the standard library.
 
 ## Record schemas
 
@@ -65,8 +65,50 @@ The fixture policies specify a callback readback, weekdays from 09:00 to 17:00 i
 - **Consent.** Eligibility uses the latest effective event by business, contact, channel and scope. Events in the future are ignored. Equal timestamps follow append order. Missing, denied and revoked consent have distinct reason codes. Changing a normalized phone or email requires fresh consent for that channel. Scheduling a callback leaves all consent decisions unchanged.
 - **Phone attempts.** With consent, a contact phone and valid local hours, the first attempt is eligible. An unanswered attempt permits one retry on the next weekday. A recorded answer or exhausted retry blocks further attempts for that contact and scope. The rule treats Monday through Friday as business days without a holiday calendar. `TrustedCRM.record_phone_attempt` checks eligibility and records an application-supplied outcome at the current clock time. Email eligibility checks consent and the presence of an email address.
 
-## Limits
+## CRM limits
 
 The in-memory implementation is for one process. Restarts discard CRM writes, sessions, confirmation state, idempotency entries, attempt history, contact-method consent cutoffs and audit events. A dataset snapshot contains business records only. The service scans collections and validates the complete snapshot on writes. The ledgers have no background cleanup or storage cap.
 
-The application owns caller verification, contact-method ownership, rate limiting, and the offset applicable to the customer and date. Fixed offsets require the application to account for daylight-saving changes. The retry ledger has no campaign reset. Eligibility is a point-in-time check. A callback is a calendar reservation and does not initiate communication. There is no telephony, LLM integration, retrieval, database, HTTP API or frontend in Phase 1.2.
+The application owns caller verification, contact-method ownership, rate limiting, and the offset applicable to the customer and date. Fixed offsets require the application to account for daylight-saving changes. The retry ledger has no campaign reset. Eligibility is a point-in-time check. A callback is a calendar reservation and does not initiate communication.
+
+## Knowledge chunks and search
+
+`build_chunks(facts)` emits one frozen `KnowledgeChunk` per `KnowledgeFact` in canonical business and chunk ID order. The chunk ID is the fact ID followed by `:0`. The chunk also retains the original fact ID, business ID, category, title, content and synthetic marker. Validation rejects repeated chunk IDs, invalid source prefixes and titles or content without searchable tokens. The retrieval corpus accepts knowledge facts only. Business policies stay in their separate dataset collection.
+
+`BM25Retriever` and `KeywordOverlapRetriever` implement the `Retriever.search(SearchRequest)` interface. A request carries a business ID, query, optional category and positive integer `top_k`. Each `RankedChunk` carries a one-based rank, score and complete source chunk. The business ID scopes the corpus before scoring. The application is responsible for selecting an authorized business ID. Category filtering narrows the candidates while preserving corpus statistics for that business. Empty queries, unknown businesses, empty indexes and all-zero matches return an empty tuple. Equal positive scores sort by chunk ID.
+
+### Tokenization and scoring
+
+Both engines index title and content together. The tokenizer applies Unicode NFKC and case folding, splits most punctuation and hyphens, normalizes curly apostrophes, and expands common negated contractions into a stem and `not`. It keeps negation and other function words. Decimal tokens and leading minus signs are preserved, and quantities joined to alphabetic units split into separate tokens. Commas act as separators. The tokenizer does not interpret units, thousands separators, word order, stemming or synonyms.
+
+Keyword overlap counts distinct query tokens that occur in a document. BM25 scores each distinct matching query token using its document term frequency `tf`, document frequency `df`, business corpus size `N`, document length `dl`, and business average length `avgdl`.
+
+```text
+IDF = ln(1 + (N - df + 0.5) / (df + 0.5))
+term score = IDF * tf * (k1 + 1) / (tf + k1 * (1 - b + b * dl / avgdl))
+```
+
+The index sums those term scores. The defaults are `k1=1.5` and `b=0.75`. Positive finite `k1` controls term-frequency saturation and `b` from 0 to 1 controls length normalization. Zero-score results are excluded. Scores are lexical ranking values. They cannot establish support for an answer. Both indexes scan the selected business corpus in memory.
+
+## Offline retrieval evaluation
+
+The benchmark has 36 original synthetic questions against nine chunks. Development contains 18 answerable and six unanswerable questions. Provisional review contains nine answerable and three unanswerable questions. The splits share the same corpus and contain distinct question IDs and normalized question text. Cases cover direct, paraphrased, multi-fact and ambiguous questions, plus unsupported requests in the unanswerable set. Ambiguous answerable cases label plausible supporting evidence. Authorship and judgments come from this implementation, and the provisional split provides neither independent human judgments nor production evidence. Labels were set before scoring.
+
+The evaluator uses binary fact-level relevance. It checks that every label refers to a fact in the benchmark business. For an answerable question at K, recall is the fraction of labeled facts retrieved and precision divides relevant hits by K, even if fewer results are returned. Hit rate is one when any relevant fact is retrieved. MRR is the reciprocal of the first relevant rank, or zero for a miss. nDCG discounts relevant ranks by `1 / log2(rank + 1)` and divides by the ideal ranking. Repeated hits for a fact earn credit only once. Metrics are macro-averaged over answerable questions at K = 1, 3 and 5. Unanswerable cases report the fraction with at least one result. An empty retrieval result is distinct from an agent abstaining.
+
+The following measurements use the bundled fixture and default BM25 settings. The table combines both splits.
+
+| Engine | K | Recall | Precision | Hit rate | MRR | nDCG |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Keyword overlap | 1 | 0.5741 | 0.7037 | 0.7037 | 0.7037 | 0.7037 |
+| BM25 | 1 | 0.5741 | 0.7037 | 0.7037 | 0.7037 | 0.7037 |
+| Keyword overlap | 3 | 0.7963 | 0.3333 | 0.8519 | 0.7716 | 0.7493 |
+| BM25 | 3 | 0.8704 | 0.3827 | 0.8889 | 0.7840 | 0.8007 |
+| Keyword overlap | 5 | 0.8519 | 0.2222 | 0.8889 | 0.7809 | 0.7787 |
+| BM25 | 5 | 0.9444 | 0.2444 | 0.9630 | 0.8006 | 0.8310 |
+
+At K = 5, development recall was 0.8611 for overlap and 0.9167 for BM25. Provisional review recall was 0.8333 and 1.0000 respectively. Both methods returned results for 8 of 9 unanswerable questions at every cutoff, including all three in provisional review. Both missed the battery fact for “Could I add a way to store midday generation for later?” BM25 found the written quote for “What paperwork can I expect around an installation?” but missed the owner orientation fact. Those misses illustrate sensitivity to vocabulary and incomplete coverage of multi-fact intent.
+
+One Windows run on Python 3.11.9 measured 0.400 ms to index keyword overlap and 0.775 ms to index BM25. Median search latency was 0.019 ms and 0.040 ms respectively, with p95 values of 0.039 ms and 0.078 ms. Index time excludes dataset loading and chunk construction. Search timing uses 20 measured calls per question and engine after a ranking pass per question. These local microbenchmarks vary with the machine and workload.
+
+`python -m voiceops.retrieval_eval` writes `rankings.json` with configuration, corpus and benchmark fingerprints, metrics by split, and per-query ranks and outcomes. `timing.json` holds timing measurements separately. The fixture has a single fictional business and a small, static corpus. Phase 2.1 evaluates retrieval only. Answer generation, embeddings, vector databases and external services are outside this phase.
