@@ -1,0 +1,280 @@
+{
+  "businesses": [
+    {
+      "id": "business-lantern-ridge",
+      "name": "Lantern Ridge Rooftop Solar",
+      "description": "An entirely fictional rooftop solar installer in the invented Alder Basin area. All facts, policies, contacts and activity in this fixture are synthetic and do not describe a real company.",
+      "created_at": "2026-01-05T09:00:00Z"
+    }
+  ],
+  "knowledge_facts": [
+    {
+      "id": "fact-rooftop-services",
+      "business_id": "business-lantern-ridge",
+      "category": "service",
+      "title": "Rooftop services",
+      "content": "Lantern Ridge designs and installs residential grid-tied rooftop solar arrays.",
+      "is_synthetic": true,
+      "created_at": "2026-01-05T09:00:00Z"
+    },
+    {
+      "id": "fact-service-area",
+      "business_id": "business-lantern-ridge",
+      "category": "eligibility",
+      "title": "Service area",
+      "content": "The fictional service area covers Bracken Quay, Kestrel Terrace and Juniper Crossing in Alder Basin.",
+      "is_synthetic": true,
+      "created_at": "2026-01-05T09:00:00Z"
+    },
+    {
+      "id": "fact-survey-checks",
+      "business_id": "business-lantern-ridge",
+      "category": "process",
+      "title": "Site survey",
+      "content": "A site survey records roof access, visible shading and the location of the electrical service panel.",
+      "is_synthetic": true,
+      "created_at": "2026-01-05T09:00:00Z"
+    },
+    {
+      "id": "fact-array-design",
+      "business_id": "business-lantern-ridge",
+      "category": "process",
+      "title": "Design inputs",
+      "content": "The design team uses roof measurements and a customer-supplied estimate of annual electricity use to draft an array layout.",
+      "is_synthetic": true,
+      "created_at": "2026-01-05T09:00:00Z"
+    },
+    {
+      "id": "fact-battery-option",
+      "business_id": "business-lantern-ridge",
+      "category": "service",
+      "title": "Battery option",
+      "content": "Battery storage is available as an optional line item during design review.",
+      "is_synthetic": true,
+      "created_at": "2026-01-05T09:00:00Z"
+    },
+    {
+      "id": "fact-shared-roofs",
+      "business_id": "business-lantern-ridge",
+      "category": "eligibility",
+      "title": "Shared roofs",
+      "content": "Shared roofs follow a separate review that includes documentation of who can authorize the installation.",
+      "is_synthetic": true,
+      "created_at": "2026-01-05T09:00:00Z"
+    },
+    {
+      "id": "fact-quote-contents",
+      "business_id": "business-lantern-ridge",
+      "category": "process",
+      "title": "Written quotes",
+      "content": "Written quotes list equipment, installation labor and optional items as separate entries.",
+      "is_synthetic": true,
+      "created_at": "2026-01-05T09:00:00Z"
+    },
+    {
+      "id": "fact-owner-orientation",
+      "business_id": "business-lantern-ridge",
+      "category": "support",
+      "title": "Owner orientation",
+      "content": "After commissioning, the installer walks the customer through the monitoring app and the system documentation.",
+      "is_synthetic": true,
+      "created_at": "2026-01-05T09:00:00Z"
+    },
+    {
+      "id": "fact-support-requests",
+      "business_id": "business-lantern-ridge",
+      "category": "support",
+      "title": "Monitoring support",
+      "content": "The support desk handles missing monitoring data and help with existing system documentation on weekdays.",
+      "is_synthetic": true,
+      "created_at": "2026-01-05T09:00:00Z"
+    }
+  ],
+  "business_policies": [
+    {
+      "id": "policy-confirm-callback",
+      "business_id": "business-lantern-ridge",
+      "category": "communication",
+      "title": "Confirm callback details",
+      "rule": "Before scheduling a callback, confirm the phone number, the requested time and its time zone with the customer.",
+      "created_at": "2026-01-05T09:00:00Z"
+    },
+    {
+      "id": "policy-callback-hours",
+      "business_id": "business-lantern-ridge",
+      "category": "communication",
+      "title": "Callback hours",
+      "rule": "Offer callback slots Monday through Friday from 09:00 up to 17:00 in the customer's local time.",
+      "created_at": "2026-01-05T09:00:00Z"
+    },
+    {
+      "id": "policy-retry-limit",
+      "business_id": "business-lantern-ridge",
+      "category": "communication",
+      "title": "Unanswered callbacks",
+      "rule": "After an unanswered callback, allow one retry on the next business day if permission still applies.",
+      "created_at": "2026-01-05T09:00:00Z"
+    },
+    {
+      "id": "policy-service-area",
+      "business_id": "business-lantern-ridge",
+      "category": "qualification",
+      "title": "Confirm service area",
+      "rule": "Confirm the property's district before offering a survey. Send addresses outside the listed districts to a coordinator for review.",
+      "created_at": "2026-01-05T09:00:00Z"
+    },
+    {
+      "id": "policy-roof-authority",
+      "business_id": "business-lantern-ridge",
+      "category": "qualification",
+      "title": "Roof access authorization",
+      "rule": "Verify that the customer can authorize roof access before arranging an on-site survey.",
+      "created_at": "2026-01-05T09:00:00Z"
+    },
+    {
+      "id": "policy-survey-before-quote",
+      "business_id": "business-lantern-ridge",
+      "category": "commercial",
+      "title": "Final quote requires a survey",
+      "rule": "Issue a final installation quote only after the site survey and design review are complete.",
+      "created_at": "2026-01-05T09:00:00Z"
+    },
+    {
+      "id": "policy-savings-estimates",
+      "business_id": "business-lantern-ridge",
+      "category": "commercial",
+      "title": "Describe savings as estimates",
+      "rule": "State the assumptions behind any savings estimate and avoid promising a specific reduction in future bills.",
+      "created_at": "2026-01-05T09:00:00Z"
+    },
+    {
+      "id": "policy-marketing-consent",
+      "business_id": "business-lantern-ridge",
+      "category": "privacy",
+      "title": "Marketing permission",
+      "rule": "Collect explicit consent for the chosen marketing channel before sending promotions. Record revocation when the customer withdraws permission and stop outreach on that channel.",
+      "created_at": "2026-01-05T09:00:00Z"
+    },
+    {
+      "id": "policy-minimum-data",
+      "business_id": "business-lantern-ridge",
+      "category": "privacy",
+      "title": "Minimize intake data",
+      "rule": "For an initial enquiry, collect only the contact details and property district needed for follow-up. Avoid collecting payment or utility account numbers during intake.",
+      "created_at": "2026-01-05T09:00:00Z"
+    },
+    {
+      "id": "policy-electrical-handoff",
+      "business_id": "business-lantern-ridge",
+      "category": "escalation",
+      "title": "Refer electrical fault reports",
+      "rule": "Refer reports of suspected electrical faults to the service coordinator for staff follow-up.",
+      "created_at": "2026-01-05T09:00:00Z"
+    }
+  ],
+  "contacts": [
+    {
+      "id": "contact-001",
+      "business_id": "business-lantern-ridge",
+      "name": "Amara Quill",
+      "email": "amara.quill@example.invalid",
+      "phone": "+12025550101",
+      "created_at": "2026-01-05T10:00:00Z"
+    },
+    {
+      "id": "contact-002",
+      "business_id": "business-lantern-ridge",
+      "name": "Devon Lark",
+      "email": "devon.lark@example.invalid",
+      "created_at": "2026-01-05T10:00:00Z"
+    },
+    {
+      "id": "contact-003",
+      "business_id": "business-lantern-ridge",
+      "name": "Isha Vale",
+      "email": "isha.vale@example.invalid",
+      "created_at": "2026-01-05T10:00:00Z"
+    },
+    {
+      "id": "contact-004",
+      "business_id": "business-lantern-ridge",
+      "name": "Mateo Finch",
+      "email": "mateo.finch@example.invalid",
+      "created_at": "2026-01-05T10:00:00Z"
+    },
+    {
+      "id": "contact-005",
+      "business_id": "business-lantern-ridge",
+      "name": "Nadia Moss",
+      "email": "nadia.moss@example.invalid",
+      "created_at": "2026-01-05T10:00:00Z"
+    },
+    {
+      "id": "contact-006",
+      "business_id": "business-lantern-ridge",
+      "name": "Theo Brook",
+      "email": "theo.brook@example.invalid",
+      "created_at": "2026-01-05T10:00:00Z"
+    },
+    {
+      "id": "contact-007",
+      "business_id": "business-lantern-ridge",
+      "name": "Leena Wren",
+      "email": "leena.wren@example.invalid",
+      "created_at": "2026-01-05T10:00:00Z"
+    },
+    {
+      "id": "contact-008",
+      "business_id": "business-lantern-ridge",
+      "name": "Owen Alder",
+      "email": "owen.alder@example.invalid",
+      "created_at": "2026-01-05T10:00:00Z"
+    },
+    {
+      "id": "contact-009",
+      "business_id": "business-lantern-ridge",
+      "name": "Rina Sable",
+      "email": "rina.sable@example.invalid",
+      "created_at": "2026-01-05T10:00:00Z"
+    },
+    {
+      "id": "contact-010",
+      "business_id": "business-lantern-ridge",
+      "name": "Samir Reed",
+      "email": "samir.reed@example.invalid",
+      "created_at": "2026-01-05T10:00:00Z"
+    }
+  ],
+  "callbacks": [
+    {
+      "id": "callback-001",
+      "business_id": "business-lantern-ridge",
+      "contact_id": "contact-001",
+      "scheduled_for": "2026-01-06T14:00:00-05:00",
+      "status": "scheduled",
+      "created_at": "2026-01-05T15:30:00Z"
+    }
+  ],
+  "consents": [
+    {
+      "id": "consent-001",
+      "business_id": "business-lantern-ridge",
+      "contact_id": "contact-001",
+      "channel": "phone",
+      "scope": "callback",
+      "decision": "granted",
+      "source": "Fictional enquiry confirmation",
+      "created_at": "2026-01-05T15:25:00Z"
+    }
+  ],
+  "handoffs": [
+    {
+      "id": "handoff-001",
+      "business_id": "business-lantern-ridge",
+      "contact_id": "contact-002",
+      "reason": "Coordinator review requested for shared roof access.",
+      "status": "open",
+      "created_at": "2026-01-05T16:10:00Z"
+    }
+  ]
+}
