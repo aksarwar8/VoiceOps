@@ -189,29 +189,34 @@ class CRMService:
         )
 
     def create_contact(
-        self, session: SessionContext, request: CreateContactRequest, credentials: WriteCredentials
+        self, session: SessionContext, request: CreateContactRequest, credentials: WriteCredentials,
+        *, expired: Callable[[], bool] | None = None,
     ) -> Result[Contact]:
-        return self._write(session, request, credentials, self._create_contact)
+        return self._write(session, request, credentials, self._create_contact, expired=expired)
 
     def update_contact(
-        self, session: SessionContext, request: UpdateContactRequest, credentials: WriteCredentials
+        self, session: SessionContext, request: UpdateContactRequest, credentials: WriteCredentials,
+        *, expired: Callable[[], bool] | None = None,
     ) -> Result[Contact]:
-        return self._write(session, request, credentials, self._update_contact)
+        return self._write(session, request, credentials, self._update_contact, expired=expired)
 
     def schedule_callback(
-        self, session: SessionContext, request: ScheduleCallbackRequest, credentials: WriteCredentials
+        self, session: SessionContext, request: ScheduleCallbackRequest, credentials: WriteCredentials,
+        *, expired: Callable[[], bool] | None = None,
     ) -> Result[Callback]:
-        return self._write(session, request, credentials, self._schedule_callback)
+        return self._write(session, request, credentials, self._schedule_callback, expired=expired)
 
     def create_handoff(
-        self, session: SessionContext, request: CreateHandoffRequest, credentials: WriteCredentials
+        self, session: SessionContext, request: CreateHandoffRequest, credentials: WriteCredentials,
+        *, expired: Callable[[], bool] | None = None,
     ) -> Result[Handoff]:
-        return self._write(session, request, credentials, self._create_handoff)
+        return self._write(session, request, credentials, self._create_handoff, expired=expired)
 
     def record_consent(
-        self, session: SessionContext, request: RecordConsentRequest, credentials: WriteCredentials
+        self, session: SessionContext, request: RecordConsentRequest, credentials: WriteCredentials,
+        *, expired: Callable[[], bool] | None = None,
     ) -> Result[Consent]:
-        return self._write(session, request, credentials, self._record_consent)
+        return self._write(session, request, credentials, self._record_consent, expired=expired)
 
     def check_outbound_eligibility(
         self, session: SessionContext, request: OutboundRequest
@@ -279,6 +284,8 @@ class CRMService:
         request: Action,
         credentials: WriteCredentials,
         apply: Callable[[SessionBinding, datetime, Action], Written],
+        *,
+        expired: Callable[[], bool] | None = None,
     ) -> Result[Written]:
         fingerprint = _fingerprint(request)
 
@@ -292,6 +299,12 @@ class CRMService:
                 if previous.record is not None:
                     return cast(Written, previous.record), True
 
+            def check_deadline() -> None:
+                if expired is not None and expired():
+                    raise _Rejected(Code.DEADLINE_EXCEEDED)
+
+            check_deadline()
+
             approval = None
             if isinstance(request, RecordConsentRequest):
                 needs_confirmation = request.decision == ConsentDecision.GRANTED
@@ -300,9 +313,21 @@ class CRMService:
             if needs_confirmation:
                 approval = self._require_confirmation(binding, now, request, credentials)
 
+            def before_commit() -> None:
+                # The repository lock still protects the binding and all policy state.
+                if expired is not None:
+                    self._authorize_action(binding, request)
+                    commit_time = self._now()
+                    if approval is not None:
+                        self._require_confirmation(binding, commit_time, request, credentials)
+                    if isinstance(request, ScheduleCallbackRequest):
+                        self._available_slot(binding, commit_time, request.scheduled_for)
+                check_deadline()
+
             entry = self._repo._writes.setdefault(scope, _Write(fingerprint))
             record = apply(binding, now, request)
             if isinstance(record, PhoneAttempt):
+                before_commit()
                 self._repo._attempts.append(record)
             else:
                 previous_contact = (
@@ -311,7 +336,9 @@ class CRMService:
                     else None
                 )
                 try:
-                    self._repo._put(record, replace=isinstance(request, UpdateContactRequest))
+                    self._repo._put(
+                        record, replace=isinstance(request, UpdateContactRequest), before_commit=before_commit,
+                    )
                 except ValidationError:
                     raise _Rejected(Code.RECORD_CONFLICT) from None
                 if isinstance(record, Contact) and previous_contact is not None:
@@ -514,12 +541,15 @@ class TrustedCRM:
                 return Result(code=rejected.code)
 
     def confirm_action(
-        self, session: SessionContext, request: WriteRequest, *, expected_fingerprint: str | None = None
+        self, session: SessionContext, request: WriteRequest, *, expected_fingerprint: str | None = None,
+        expired: Callable[[], bool] | None = None,
     ) -> Result[Confirmation]:
         """Issue proof after the application has obtained explicit caller approval."""
         operation = _OPERATIONS[type(request)]
 
         def execute(binding: SessionBinding, now: datetime) -> tuple[Confirmation, bool]:
+            if expired is not None and expired():
+                raise _Rejected(Code.DEADLINE_EXCEEDED)
             self._service._authorize_action(binding, request)
             fingerprint = self._service._approval_fingerprint(binding, request)
             if expected_fingerprint is not None and fingerprint != expected_fingerprint:

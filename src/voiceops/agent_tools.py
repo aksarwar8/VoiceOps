@@ -1,6 +1,7 @@
 """Model-facing tool allowlist and trusted dispatch."""
 
 import json
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Annotated
 from uuid import uuid4
@@ -123,18 +124,19 @@ class ToolRegistry:
         fingerprint, destination = preview.value
         return PendingAction(uuid4().hex, name, request, fingerprint, destination)
 
-    def approve(self, pending: PendingAction) -> Result:
+    def approve(self, pending: PendingAction, expired: Callable[[], bool]) -> Result:
         confirmed = self._trusted.confirm_action(
-            self._session, pending.request, expected_fingerprint=pending.fingerprint
+            self._session, pending.request, expected_fingerprint=pending.fingerprint, expired=expired,
         )
         if not confirmed.ok or confirmed.value is None:
             return Result(code=confirmed.code)
         return getattr(self._crm, pending.operation)(
             self._session, pending.request,
             WriteCredentials(idempotency_key=pending.id, confirmation_token=confirmed.value.token),
+            expired=expired,
         )
 
-    def opt_out(self, channel: str, scope: str) -> Result:
+    def opt_out(self, channel: str, scope: str, expired: Callable[[], bool]) -> Result:
         if self._session.verified_contact_id is None:
             raise ToolError("verification_required")
         try:
@@ -145,5 +147,5 @@ class ToolRegistry:
         except ValidationError:
             raise ToolError("invalid_arguments") from None
         return self._crm.record_consent(
-            self._session, request, WriteCredentials(idempotency_key=uuid4().hex)
+            self._session, request, WriteCredentials(idempotency_key=uuid4().hex), expired=expired,
         )

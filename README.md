@@ -1,6 +1,6 @@
 # VoiceOps
 
-VoiceOps Phase 3.1 adds an interactive single-agent text runtime to the local dataset validator, in-memory CRM and offline BM25 knowledge search. The agent can look up evidence, check availability and propose CRM changes. The default provider is scripted and runs entirely offline.
+VoiceOps Phase 3.2 adds a live-model evaluation harness and stronger deadline handling to the single-agent text runtime. The agent can look up evidence, check availability and propose CRM changes. The default interactive and evaluation providers are scripted and run offline.
 
 The demonstration uses Lantern Ridge Rooftop Solar, a fictional installer. Every bundled fact, policy, contact and activity record is synthetic.
 
@@ -19,6 +19,7 @@ py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe -m voiceops.retrieval_eval
 .\.venv\Scripts\python.exe -m voiceops.agent_cli --show-tools
 .\.venv\Scripts\python.exe -m voiceops.agent_eval
+.\.venv\Scripts\python.exe -m voiceops.live_eval run --provider scripted
 ```
 
 Python and the CLI can run directly from the virtual environment without activating it. Dependency installation may need access to PyPI. Once installed, the tests and demonstration run offline and require no API keys.
@@ -47,5 +48,36 @@ The default fixture uses one fictional business and a verified test contact. Sel
 For the optional OpenAI mode, install `.[dev,openai]`, set `OPENAI_API_KEY` and `VOICEOPS_OPENAI_MODEL` in the shell, then explicitly run `python -m voiceops.agent_cli --provider openai`. Choose a Responses API model available to your account that supports function calling. This mode sends conversation and tool data to OpenAI and can incur charges. `VOICEOPS_OPENAI_TIMEOUT` defaults to 20 seconds and `VOICEOPS_OPENAI_MAX_OUTPUT_TOKENS` defaults to 800. VoiceOps reads environment variables directly.
 
 `python -m voiceops.agent_eval` prints per-case outcomes, exact CRM snapshot checks and completion statuses for 29 synthetic scripted scenarios. The scripts test dispatch and safety controls. They provide no measurement of real model accuracy, grounding or resistance to injection.
+
+## Live-model evaluation
+
+The Phase 3.2 suite has 28 implementation-authored scenarios, with 16 in development and 12 in provisional review. The harness uses a fresh synthetic CRM and caller session for each case. The same caller messages and trusted events are used with either provider. In OpenAI mode the model chooses its own tools. Run the scripted version and inspect its output with these PowerShell commands.
+
+```powershell
+.\.venv\Scripts\python.exe -m voiceops.live_eval run --provider scripted
+.\.venv\Scripts\python.exe -m voiceops.live_eval inspect 'outputs/live-evaluation/<run-id>'
+.\.venv\Scripts\python.exe -m voiceops.live_eval inspect 'outputs/live-evaluation/<run-id>' --scenario battery-line-item
+```
+
+Set `VOICEOPS_OPENAI_MODEL` to an available Responses API model that supports stateless function calling. The dry run prints the chosen scenario, model and limits without constructing a client or requiring a key.
+
+```powershell
+.\.venv\Scripts\python.exe -m voiceops.live_eval run --provider openai --dry-run --split development --scenario battery-line-item --max-scenarios 1 --max-rounds 3 --max-requests 3 --max-tokens 25000
+```
+
+Install `.[dev,openai]` and set `OPENAI_API_KEY` before intentionally running the paid smoke test or small batch. Only the following commands opt in to paid evaluation.
+
+```powershell
+# Paid smoke test
+.\.venv\Scripts\python.exe -m voiceops.live_eval run --provider openai --allow-paid --split development --scenario battery-line-item --max-scenarios 1 --max-rounds 3 --max-requests 3 --max-tokens 25000
+# Paid provisional review batch covering facts, scheduling and a busy slot
+.\.venv\Scripts\python.exe -m voiceops.live_eval run --provider openai --allow-paid --split provisional-review --scenario two-part-process --scenario replace-explicit-time --scenario occupied-slot --max-scenarios 3 --max-rounds 3 --max-requests 12 --max-tokens 85000
+# Explicit interactive OpenAI mode with synthetic caller data
+.\.venv\Scripts\python.exe -m voiceops.agent_cli --provider openai --show-tools
+```
+
+`resume DIRECTORY` skips saved cases and restarts an interrupted case using a fresh CRM. Prior request reservations still count. `rerun DIRECTORY` uses the saved settings and scenarios in a fresh run with a new budget and run ID. Both commands require `--allow-paid` for saved OpenAI runs. Use the printed run directory in place of `<run-id>`. Results include model calls and tool arguments, so use synthetic data only.
+
+Token budgeting reserves estimated input plus the maximum output tokens before dispatch and reconciles provider usage when available. Local token estimates and any cost derived from them do not guarantee a provider-side spending cap. No paid evaluation has been run for this release. Use the [response review rubric](docs/response-review.md) for factual grounding, abstention, clarification, false success and overall completion.
 
 See [the architecture guide](docs/architecture.md) for provider and tool interfaces, confirmation, context limits, and retrieval and agent evaluation.

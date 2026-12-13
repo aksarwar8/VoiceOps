@@ -56,6 +56,7 @@ T = TypeVar("T")
 
 class Code(StrEnum):
     OK = "ok"
+    DEADLINE_EXCEEDED = "deadline_exceeded"
     INVALID_SESSION = "invalid_session"
     SESSION_EXISTS = "session_exists"
     UNKNOWN_BUSINESS = "unknown_business"

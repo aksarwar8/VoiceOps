@@ -41,6 +41,19 @@ class Usage:
     output_tokens: int
 
 
+class ProviderError(RuntimeError):
+    """Redacted provider failure with optional usage for a billed response."""
+
+    def __init__(
+        self, code: str, message: str = "", *,
+        usage: Usage | None = None, calls: tuple[ToolCall, ...] = (),
+    ):
+        super().__init__(message or code)
+        self.code = code
+        self.usage = usage
+        self.calls = calls
+
+
 @dataclass(frozen=True, slots=True)
 class ModelRequest:
     instructions: str

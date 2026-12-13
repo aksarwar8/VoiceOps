@@ -1,5 +1,6 @@
 """Process-local storage for the CRM and its safety state."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from threading import RLock
@@ -87,7 +88,10 @@ class InMemoryCRMRepository:
                 return True
         return False
 
-    def _put(self, record: CRMRecord, *, replace: bool = False) -> None:
+    def _put(
+        self, record: CRMRecord, *, replace: bool = False,
+        before_commit: Callable[[], None] | None = None,
+    ) -> None:
         collections = {
             Contact: "contacts",
             Callback: "callbacks",
@@ -104,4 +108,7 @@ class InMemoryCRMRepository:
         else:
             records.append(record.model_dump())
         data[collection] = records
-        self._data = Dataset.model_validate(data)
+        validated = Dataset.model_validate(data)
+        if before_commit is not None:
+            before_commit()
+        self._data = validated
