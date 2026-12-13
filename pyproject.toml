@@ -11,9 +11,11 @@ dependencies = ["pydantic>=2.7,<3"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8,<9"]
+openai = ["openai>=2,<3"]
 
 [project.scripts]
 voiceops = "voiceops.__main__:main"
+voiceops-agent = "voiceops.agent_cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

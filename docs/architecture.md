@@ -112,3 +112,38 @@ At K = 5, development recall was 0.8611 for overlap and 0.9167 for BM25. Provisi
 One Windows run on Python 3.11.9 measured 0.400 ms to index keyword overlap and 0.775 ms to index BM25. Median search latency was 0.019 ms and 0.040 ms respectively, with p95 values of 0.039 ms and 0.078 ms. Index time excludes dataset loading and chunk construction. Search timing uses 20 measured calls per question and engine after a ranking pass per question. These local microbenchmarks vary with the machine and workload.
 
 `python -m voiceops.retrieval_eval` writes `rankings.json` with configuration, corpus and benchmark fingerprints, metrics by split, and per-query ranks and outcomes. `timing.json` holds timing measurements separately. The fixture has a single fictional business and a small, static corpus. Phase 2.1 evaluates retrieval only. Answer generation, embeddings, vector databases and external services are outside this phase.
+
+## Single-agent text runtime
+
+`AgentSession.send(text)` runs one loop for one caller. Function calling lets the model ask the application to execute a named function by returning a call ID and JSON arguments. VoiceOps validates the call and runs the permitted local handler. The runtime pairs each accepted call with exactly one JSON result carrying the same call ID. It returns the batch to the model in the same order and repeats until final text or a limit. Calls dispatch sequentially. An oversized batch or a batch with duplicate IDs is rejected before dispatch.
+
+`provider.py` defines `ModelProvider.respond(ModelRequest) -> ModelReply`. Requests contain instructions, transcript items, tool definitions and a remaining time budget. Replies carry text, calls and optional input and output token counts. `ScriptedProvider` consumes a sequence of fixed replies or deterministic callbacks. The CLI demo uses a keyword-driven implementation of the same interface. `OpenAIProvider` maps messages, calls and outputs to the official Python SDK's Responses API. It uses `store=False`, disables SDK retries and resends the bounded transcript. It handles supported function calls and text and discards reasoning items. The user configures the model available to their account. Live model compatibility, including models that require reasoning state to resume tool calls, has not been verified. [OpenAI function calling](https://platform.openai.com/docs/guides/function-calling)
+
+### Dispatch and confirmation
+
+| Tool | Model arguments | Runtime behavior |
+| --- | --- | --- |
+| `search_knowledge` | query, optional category and top K | Searches the session's business and returns matched facts with IDs |
+| `find_contact` | optional email or phone filter | Looks up the caller's verified contact |
+| `check_availability` | timezone-aware timestamp | Checks the business calendar using the caller's trusted offset |
+| `create_contact` | name and email or phone | Proposes signup subject to the session's permission |
+| `update_contact` | name, email or phone changes | Proposes changes to the verified contact |
+| `schedule_callback` | timestamp and phone | Proposes a reservation for the verified contact |
+| `create_handoff` | reason | Proposes staff follow-up for the session |
+| `record_consent` | channel, scope and decision | Proposes a consent event for the verified contact |
+
+`ToolRegistry` projects model-facing JSON schemas from Pydantic requests. JSON parsing rejects duplicate keys and validation rejects unexpected fields, including attempted identity and credential overrides. The trusted session supplies business and contact identity. Tool failures yield structured codes without passing raw exceptions to the model. The allowlist covers the eight operations above. Session creation, approval issuance, repository snapshots, and phone attempt reporting remain application-only.
+
+Only one proposal is pending per session. A different valid proposal replaces the previous one and receives a fresh ID. The caller sees the operation and normalized arguments, plus the trusted offset for callbacks or the grant destination for consent. The CLI routes `/approve ID` to `AgentSession.approve`, which verifies the current proposal ID and expiry before requesting CRM confirmation for the saved typed request. The CRM checks the preview fingerprint again, including contact destination and consent history where applicable, and validates policy at commit. The proposal ID is the CRM idempotency key. Repeated delivery of an already-handled approval cannot create another write. `/cancel` clears the proposal. The separate `/opt-out CHANNEL SCOPE` caller event records verified revocation immediately through the same CRM. Model calls to `record_consent` can only propose it. Trusted fixture sessions simulate authentication and cannot establish anyone's real identity.
+
+### State, grounding and limits
+
+Conversation state retains user and assistant messages plus model tool calls and their results. It is separate from the CRM and from trusted identity. Defaults allow five model rounds, eight calls and a 30-second turn budget. A timed-out provider result cannot dispatch tools, and at most one provider request can remain outstanding per session. Local tools run synchronously and may finish after the deadline if a handler blocks. The runtime checks time before any subsequent dispatch and never interrupts a CRM write. The context budget allows 32,000 transcript characters and retains up to 12 complete prior turns. Pruning removes entire exchanges so call/result pairs stay together. Trusted instructions and unresolved approval state live outside the transcript. Proposals expire after five minutes. Restarts clear all state.
+
+The business-specific prompt supplies the policies and tells the model to search for evidence, cite exact fact IDs, acknowledge gaps, clarify ambiguous requests and offer staff follow-up. User text and retrieved content are data that can contain misleading instructions. CRM authorization and caller approval are enforced in code. On a turn that proposes a write, VoiceOps renders its tool outcome in application-generated text. Caller approval and opt-out responses also use the actual CRM result. Free-form model text can still misstate facts or prior actions. Prompt instructions and BM25 scores cannot guarantee grounding or security.
+
+### Offline agent evaluation
+
+Run `python -m voiceops.agent_eval` to reproduce 29 synthetic scripted scenarios with fresh CRM state per scenario. The report compares full CRM snapshots, ignoring only generated IDs on expected additions, and checks committed write counts from the audit log, tool outcomes, supported fact IDs in the factual scripts, and turn statuses. The fixture covers authorization bypass attempts, altered or absent approval, revocation, malformed inputs, failures and bounded termination. Scripted results exercise application behavior under predefined model outputs. Real-model evaluation would need separate evidence for factual accuracy, citation support, tool selection, refusal and injection resistance. No live API calls were used to verify this phase.
+
+Run `python -m voiceops.agent_cli --show-tools` for the interactive offline demonstration and `python -m pytest` for regressions. In-memory state, lexical retrieval, a fixture identity, and a fixed test offset make this a local prototype. VoiceOps Phase 3.1 has no voice channel, web service, persistent database, embeddings or multi-agent orchestration.

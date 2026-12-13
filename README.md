@@ -1,6 +1,6 @@
 # VoiceOps
 
-VoiceOps Phase 2.1 adds offline knowledge search and retrieval evaluation to the local dataset validator and in-memory CRM. Search ranks business facts with BM25 and returns stable source IDs. The benchmark compares BM25 with keyword overlap on the same synthetic questions. Voice conversations, AI agents and outbound calling are outside this release.
+VoiceOps Phase 3.1 adds an interactive single-agent text runtime to the local dataset validator, in-memory CRM and offline BM25 knowledge search. The agent can look up evidence, check availability and propose CRM changes. The default provider is scripted and runs entirely offline.
 
 The demonstration uses Lantern Ridge Rooftop Solar, a fictional installer. Every bundled fact, policy, contact and activity record is synthetic.
 
@@ -17,6 +17,8 @@ py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe -m voiceops.crm_demo
 .\.venv\Scripts\python.exe -m voiceops.retrieval_demo business-lantern-ridge 'Is battery storage an option during design review?' --top-k 3
 .\.venv\Scripts\python.exe -m voiceops.retrieval_eval
+.\.venv\Scripts\python.exe -m voiceops.agent_cli --show-tools
+.\.venv\Scripts\python.exe -m voiceops.agent_eval
 ```
 
 Python and the CLI can run directly from the virtual environment without activating it. Dependency installation may need access to PyPI. Once installed, the tests and demonstration run offline and require no API keys.
@@ -27,10 +29,23 @@ The dataset command prints counts for 1 business, 9 knowledge facts, 10 business
 .\.venv\Scripts\voiceops.exe src/voiceops/data/rooftop_solar.json
 ```
 
-The CRM demo uses a fixed clock and a trusted test session to confirm and book a callback, reject access to another contact, and show how an opt-out changes outbound eligibility. It prints before and after counts. The fixture represents an application that has already established caller identity. CRM state lives only within the demo process.
+The CRM demo uses a fixed clock and a trusted test session to confirm and book a callback, reject access to another contact, and show how an opt-out changes outbound eligibility. It prints before and after counts. CRM state lives only within the demo process.
 
 The retrieval demo prints ranked facts, scores and source IDs. Use `--category` to search within `service`, `eligibility`, `process` or `support`. Scores rank candidates and have no calibrated confidence meaning.
 
 The evaluation command uses nine fact chunks and 36 implementation-authored questions. It writes deterministic rankings and metrics to `outputs/retrieval-evaluation/rankings.json` and variable indexing and query timings to `outputs/retrieval-evaluation/timing.json`. Use `--output-dir` to redirect both reports. The development and provisional review splits are synthetic fixtures and have no independent human judgments.
 
-See [the architecture guide](docs/architecture.md) for the record schemas, service boundaries, benchmark results and limitations.
+## Text agent
+
+1. Enter `search battery storage` for a sourced answer. The result includes `[fact-battery-option]`.
+2. Enter `demo availability` to check the fixture calendar, then `demo callback` to propose an appointment. The CLI displays the operation, the normalized UTC time and phone, and the trusted local offset.
+3. Review the displayed fields. Enter the printed `/approve ID` command to authorize that proposal, or use `/cancel` to clear it. Ordinary chat such as “I approve” has no authority.
+4. Enter `/opt-out phone callback` to record a verified callback opt-out, then `/exit` to leave.
+
+The default fixture uses one fictional business and a verified test contact. Select fixtures with `--business BUSINESS_ID`, `--test-contact CONTACT_ID` or `--anonymous`. Use `--dataset PATH` for another synthetic snapshot and `--utc-offset MINUTES` to set the fixture's local offset. **Trusted test identity simulates an authenticated caller. Anyone running this CLI can select a fixture identity. Use synthetic data only.** Tool traces can contain synthetic contact details.
+
+For the optional OpenAI mode, install `.[dev,openai]`, set `OPENAI_API_KEY` and `VOICEOPS_OPENAI_MODEL` in the shell, then explicitly run `python -m voiceops.agent_cli --provider openai`. Choose a Responses API model available to your account that supports function calling. This mode sends conversation and tool data to OpenAI and can incur charges. `VOICEOPS_OPENAI_TIMEOUT` defaults to 20 seconds and `VOICEOPS_OPENAI_MAX_OUTPUT_TOKENS` defaults to 800. VoiceOps reads environment variables directly.
+
+`python -m voiceops.agent_eval` prints per-case outcomes, exact CRM snapshot checks and completion statuses for 29 synthetic scripted scenarios. The scripts test dispatch and safety controls. They provide no measurement of real model accuracy, grounding or resistance to injection.
+
+See [the architecture guide](docs/architecture.md) for provider and tool interfaces, confirmation, context limits, and retrieval and agent evaluation.

@@ -493,19 +493,44 @@ class TrustedCRM:
             self._service._audit(now, Operation.OPEN_SESSION, result, principal)
             return result
 
-    def confirm_action(self, session: SessionContext, request: WriteRequest) -> Result[Confirmation]:
+    def preview_action(
+        self, session: SessionContext, request: WriteRequest
+    ) -> Result[tuple[str, str | None]]:
+        """Authorize a readback and bind it to the current consent destination, if applicable."""
+        with self._repo._lock:
+            principal = self._repo._sessions.get(session)
+            if principal is None:
+                return Result(code=Code.INVALID_SESSION)
+            binding = principal.binding
+            try:
+                self._service._authorize_action(binding, request)
+                fingerprint = self._service._approval_fingerprint(binding, request)
+                destination = None
+                if isinstance(request, RecordConsentRequest) and request.decision == ConsentDecision.GRANTED:
+                    contact = self._service._own_contact(binding, request.contact_id)
+                    destination = contact.phone if request.channel == ConsentChannel.PHONE else contact.email
+                return Result(code=Code.OK, value=(fingerprint, destination))
+            except _Rejected as rejected:
+                return Result(code=rejected.code)
+
+    def confirm_action(
+        self, session: SessionContext, request: WriteRequest, *, expected_fingerprint: str | None = None
+    ) -> Result[Confirmation]:
         """Issue proof after the application has obtained explicit caller approval."""
         operation = _OPERATIONS[type(request)]
 
         def execute(binding: SessionBinding, now: datetime) -> tuple[Confirmation, bool]:
             self._service._authorize_action(binding, request)
+            fingerprint = self._service._approval_fingerprint(binding, request)
+            if expected_fingerprint is not None and fingerprint != expected_fingerprint:
+                raise _Rejected(Code.CONFIRMATION_MISMATCH)
             token = token_urlsafe(32)
             try:
                 expires_at = now + _CONFIRMATION_TTL
             except OverflowError:
                 raise _Rejected(Code.INVALID_TIME) from None
             self._repo._approvals[_digest(token)] = _Approval(
-                binding.session_id, self._service._approval_fingerprint(binding, request), expires_at
+                binding.session_id, fingerprint, expires_at
             )
             return Confirmation(token=token, expires_at=expires_at), False
 
